@@ -763,58 +763,20 @@ class _ConnectionControls extends StatelessWidget {
   }
 }
 
-class _LatencyChip extends ConsumerStatefulWidget {
+class _LatencyChip extends ConsumerWidget {
   const _LatencyChip({super.key, required this.name, required this.url});
   final String name;
   final String url;
   @override
-  ConsumerState<_LatencyChip> createState() => _LatencyChipState();
-}
-
-class _LatencyChipState extends ConsumerState<_LatencyChip> {
-  Timer? timer;
-  bool probing = false;
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-    timer = Timer.periodic(const Duration(minutes: 1), (_) => _measure());
-  }
-
-  Future<void> _measure() async {
-    if (!mounted ||
-        probing ||
-        ref
-            .read(pendingDelayTestsProvider)
-            .containsKey(delayTestKey(widget.url, widget.name))) {
-      return;
-    }
-    probing = true;
-    try {
-      await ref
-          .read(proxiesActionProvider.notifier)
-          .proxyDelayTest(Proxy(name: widget.name, type: ''), widget.url);
-    } finally {
-      probing = false;
-    }
-  }
-
-  @override
-  void dispose() {
-    timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ms = ref.watch(
-      delayDataSourceProvider.select((map) => map[widget.url]?[widget.name]),
+      delayDataSourceProvider.select((map) => map[url]?[name]),
     );
     final t = context.appLocalizations;
     return DashboardChip(
       label:
           '${t.simplePing} ${ms == null
-              ? '…'
+              ? '—'
               : ms > 0
               ? t.locationLatency(ms)
               : '—'}',

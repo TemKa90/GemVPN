@@ -72,8 +72,12 @@ class _Ips extends OutboundIpProbe {
 }
 
 class _Pings extends ProxiesAction {
+  int singleTests = 0;
   @override
-  Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) async {}
+  Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) async {
+    singleTests++;
+  }
+
   var finish = Completer<void>();
   int batches = 0;
   @override
@@ -303,6 +307,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Disconnect'), findsOneWidget);
     expect(find.text('Ping 32 ms'), findsOneWidget);
+    expect(pings.singleTests, 0);
+    await tester.pump(const Duration(minutes: 2));
+    expect(pings.singleTests, 0);
     await tester.tap(find.byTooltip('Disconnect'));
     await tester.pumpAndSettle();
     expect(container.read(isStartProvider), isFalse);
