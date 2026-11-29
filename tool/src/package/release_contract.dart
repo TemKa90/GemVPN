@@ -1,4 +1,3 @@
-import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:fl_clash/common/release_asset.dart';
@@ -16,7 +15,7 @@ typedef ReleaseLookup = ({String reader, String name});
 const _desktopArches = ['amd64', 'arm64'];
 
 List<String> siteAssetNames(String script, String version) {
-  const naming = r'`FlClash-${release.version}-${id}`';
+  const naming = r'`GemVPN-${release.version}-${id}`';
   if (!script.contains(naming)) {
     throw const PackageError(
       '$siteScript no longer builds names as $naming; '
@@ -36,7 +35,7 @@ List<String> siteAssetNames(String script, String version) {
   return [
     for (final id in ids)
       for (final expanded in _expandArch(id, r'${goArch(arch)}'))
-        'FlClash-$version-$expanded',
+        'GemVPN-$version-$expanded',
   ];
 }
 
@@ -71,42 +70,39 @@ List<String> homebrewAssetNames(String cask, String version) {
   ];
 }
 
-List<String> updaterAssetNames(String version) {
-  final assets = {
-    for (final abi in Abi.values) ?selfUpdateAssetFor(abi, replaceable: true),
-  };
-  return [
-    for (final asset in assets)
-      releaseAssetName(
-        version: version,
-        os: asset.os,
-        arch: asset.arch,
-        form: asset.form,
-        extension: asset.extension,
-      ),
-  ];
-}
+List<String> updaterAssetNames(String version) => [
+  releaseAssetName(
+    version: version,
+    os: ReleaseOs.windows,
+    arch: ReleaseArch.amd64,
+    form: ReleaseForm.setup,
+    extension: 'exe',
+  ),
+  releaseAssetName(
+    version: version,
+    os: ReleaseOs.android,
+    arch: ReleaseArch.arm64,
+    extension: 'apk',
+  ),
+];
 
-List<ReleaseLookup> releaseLookups(String root, String version) {
-  String read(String relative) =>
-      File(p.join(root, relative)).readAsStringSync();
-  return [
-    for (final name in siteAssetNames(read(siteScript), version))
-      (reader: siteScript, name: name),
-    for (final name in releaseNotesAssetNames(
-      read(releaseNotesTemplate),
-      version,
-    ))
-      (reader: releaseNotesTemplate, name: name),
-    for (final name in homebrewAssetNames(read(homebrewCaskTemplate), version))
-      (reader: homebrewCaskTemplate, name: name),
-    for (final name in [
-      ...updaterAssetNames(version),
-      releaseChecksumsName(version),
-    ])
-      (reader: 'in-app updater', name: name),
-  ];
-}
+List<ReleaseLookup> releaseLookups(String root, String version) => [
+  for (final name in [
+    ...updaterAssetNames(version),
+    releaseChecksumsName(version),
+  ])
+    (reader: 'in-app updater', name: name),
+  (
+    reader: 'Windows portable download',
+    name: releaseAssetName(
+      version: version,
+      os: ReleaseOs.windows,
+      arch: ReleaseArch.amd64,
+      form: ReleaseForm.portable,
+      extension: 'zip',
+    ),
+  ),
+];
 
 /// Every lookup the release gathered in [directory] would fail, as one line
 /// each; empty when the release serves them all.

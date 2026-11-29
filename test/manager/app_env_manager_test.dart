@@ -8,10 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(() {
-    globalState.appEnv = 'stable';
-  });
-
   Future<void> pump(WidgetTester tester, {required bool safeMode}) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -24,12 +20,15 @@ void main() {
     );
   }
 
-  testWidgets('a stable build carries no banner', (tester) async {
-    await pump(tester, safeMode: false);
+  for (final channel in ['stable', 'pre']) {
+    testWidgets('the $channel channel shows no ribbon', (tester) async {
+      globalState.appEnv = channel;
+      await pump(tester, safeMode: false);
 
-    expect(find.byKey(const Key('child')), findsOneWidget);
-    expect(find.byType(Banner), findsNothing);
-  });
+      expect(find.byKey(const Key('child')), findsOneWidget);
+      expect(find.byType(Banner), findsNothing);
+    });
+  }
 
   testWidgets('a safe mode build is bannered on any channel', (tester) async {
     await pump(tester, safeMode: true);

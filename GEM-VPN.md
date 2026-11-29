@@ -1,6 +1,6 @@
 # Gem VPN для Windows и Android
 
-Версия 0.2.10 для Windows x64 и Android ARM64. При первом запуске прочитайте условия и нажмите **Согласен**.
+Версия 0.2.11 для Windows x64 и Android ARM64. При первом запуске прочитайте условия и нажмите **Согласен**.
 
 ## Установка на Android
 
@@ -14,7 +14,7 @@
 Команда сборки этой версии для Android:
 
 ```powershell
-flutter build apk --release --target-platform android-arm64 --build-name=0.2.10 --build-number=14
+flutter build apk --release --target-platform android-arm64 --build-name=0.2.11 --build-number=15
 ```
 
 ## Подключение на Windows

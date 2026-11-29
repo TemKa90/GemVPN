@@ -79,3 +79,12 @@ devtools_options.yaml
 .fvm/
 .fvmrc
 /coverage/lcov.info
+
+# Local signing and account configuration
+*.jks
+*.keystore
+*.pfx
+.env
+.env.*
+/android/local.properties
+*.p12
