@@ -36,6 +36,7 @@ String? subscriptionTitle(String? header) {
 @freezed
 abstract class SubscriptionInfo with _$SubscriptionInfo {
   const factory SubscriptionInfo({
+    String? title,
     @Default(0) int upload,
     @Default(0) int download,
     @Default(0) int total,

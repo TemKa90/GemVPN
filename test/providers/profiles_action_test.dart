@@ -95,6 +95,7 @@ void main() {
     () async {
       final link = 'https://vpn.example/sub/${'k' * 43}';
       var fetched = 0;
+      var prefix = '💎Gem VPN · ';
       final setup = _BundleSetup();
       final scoped = ProviderContainer(
         overrides: [
@@ -113,8 +114,12 @@ void main() {
                   jsonEncode({
                     'version': 1,
                     'profiles': [
-                      for (final id in profileBundleNames.keys)
-                        {'id': id, 'text': 'proxies: []'},
+                      for (final entry in profileBundleLegacyNames.entries)
+                        {
+                          'id': entry.key,
+                          'name': '$prefix${entry.value}',
+                          'text': 'proxies: []',
+                        },
                     ],
                   }),
                 ),
@@ -129,7 +134,11 @@ void main() {
       final actions = scoped.read(profilesActionProvider.notifier);
       await actions.addProfileFromLink(link);
       final first = scoped.read(profilesProvider);
-      expect(first.map((p) => p.label), ['VLESS', 'VLESS WS', 'Hysteria2']);
+      expect(first.map((p) => p.label), [
+        '💎Gem VPN · VLESS',
+        '💎Gem VPN · VLESS WS',
+        '💎Gem VPN · Hysteria2',
+      ]);
       expect(first.every((p) => p.type == ProfileType.url), isTrue);
       await actions.addProfileFromLink(link);
       expect(
@@ -138,15 +147,35 @@ void main() {
       );
       expect(fetched, 2);
       verify(() => core.validateConfig(any())).called(6);
+      final oldNames = ['VLESS', 'VLESS WS', 'Hysteria2'];
+      for (var i = 0; i < first.length; i++) {
+        scoped
+            .read(profilesProvider.notifier)
+            .put(first[i].copyWith(label: oldNames[i], subscriptionInfo: null));
+      }
       scoped.read(currentProfileIdProvider.notifier).value = first.last.id;
       await actions.updateProfiles();
       expect(fetched, 3);
       expect(setup.applied, 1);
       expect(scoped.read(currentProfileIdProvider), first.last.id);
       expect(
+        scoped.read(profilesProvider).map((p) => p.label),
+        first.map((p) => p.label),
+      );
+      expect(
         scoped.read(profilesProvider).map((p) => p.id),
         first.map((p) => p.id),
       );
+      prefix = 'Server renamed · ';
+      final custom = scoped.read(profilesProvider)[1].copyWith(label: 'My WS');
+      scoped.read(profilesProvider.notifier).put(custom);
+      await actions.updateProfiles();
+      expect(scoped.read(profilesProvider).map((p) => p.label), [
+        'Server renamed · VLESS',
+        'My WS',
+        'Server renamed · Hysteria2',
+      ]);
+      expect(scoped.read(currentProfileIdProvider), first.last.id);
       final old = Profile.normal(url: link, label: 'Gem VPN');
       (scoped.read(profilesProvider.notifier) as TestProfiles).replace([old]);
       scoped.read(currentProfileIdProvider.notifier).value = old.id;

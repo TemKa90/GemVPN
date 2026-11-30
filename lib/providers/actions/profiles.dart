@@ -483,7 +483,12 @@ class ProfilesAction extends _$ProfilesAction {
             ? next
             : current.copyWith(
                 url: next.url,
-                label: current.url == next.url ? current.label : next.label,
+                label: current.url == next.url
+                    ? bundle.labelFor(
+                        Uri.parse(next.url).queryParameters['profile']!,
+                        current,
+                      )
+                    : next.label,
                 subscriptionInfo: next.subscriptionInfo,
                 lastUpdateDate: next.lastUpdateDate,
               );

@@ -26,6 +26,7 @@ void main() {
   Response<Uint8List> response({
     String type = profileBundleType,
     List<Object>? parts,
+    String prefix = '💎Gem VPN · ',
   }) => Response(
     requestOptions: RequestOptions(path: url),
     headers: Headers.fromMap({
@@ -40,7 +41,11 @@ void main() {
               parts ??
               [
                 for (final entry in texts.entries)
-                  {'id': entry.key, 'text': entry.value},
+                  {
+                    'id': entry.key,
+                    'name': '$prefix${profileBundleLegacyNames[entry.key]}',
+                    'text': entry.value,
+                  },
               ],
         }),
       ),
@@ -52,7 +57,11 @@ void main() {
     () {
       final bundle = ProfileBundle.parse(response())!;
       final profiles = bundle.plan(Profile.normal(url: url), []);
-      expect(profiles.map((p) => p.label), ['VLESS', 'VLESS WS', 'Hysteria2']);
+      expect(profiles.map((p) => p.label), [
+        '💎Gem VPN · VLESS',
+        '💎Gem VPN · VLESS WS',
+        '💎Gem VPN · Hysteria2',
+      ]);
       expect(profiles.map((p) => profileBundleRoot(p.url)).toSet(), {
         profileBundleRoot(url),
       });
@@ -72,7 +81,7 @@ void main() {
       final bundle = ProfileBundle.parse(response())!;
       final profiles = bundle.plan(source, [source]);
       final retained = profiles.singleWhere((p) => p.id == source.id);
-      expect(retained.label, 'VLESS WS');
+      expect(retained.label, '💎Gem VPN · VLESS WS');
       expect(retained.selectedMap, source.selectedMap);
       expect(Uri.parse(retained.url).queryParameters['profile'], 'vless-ws');
     },
@@ -83,15 +92,44 @@ void main() {
     final initial = bundle.plan(Profile.normal(url: url), []);
     final existing = [
       initial[0].copyWith(label: 'My VLESS'),
-      initial[1],
+      initial[1].copyWith(label: 'VLESS WS', subscriptionInfo: null),
       initial[2],
     ];
     final repeated = bundle.plan(Profile.normal(url: url), existing);
     expect(repeated.map((p) => p.id), existing.map((p) => p.id));
     expect(repeated.first.label, 'My VLESS');
+    expect(repeated[1].label, '💎Gem VPN · VLESS WS');
+    expect(repeated[2].label, '💎Gem VPN · Hysteria2');
     expect(
       bundle.plan(existing.last, existing).map((p) => p.id),
       existing.map((p) => p.id),
+    );
+  });
+
+  test('server renames survive storage and preserve custom labels', () {
+    final first = ProfileBundle.parse(response())!;
+    final saved = first
+        .plan(Profile.normal(url: url), [])
+        .map((profile) => Profile.fromJson(jsonDecode(jsonEncode(profile))))
+        .toList();
+    final existing = [saved[0], saved[1].copyWith(label: 'My WS'), saved[2]];
+    final renamed = ProfileBundle.parse(
+      response(prefix: 'New server name · '),
+    )!;
+    final refreshed = renamed.plan(existing.first, existing);
+    expect(refreshed.map((p) => p.label), [
+      'New server name · VLESS',
+      'My WS',
+      'New server name · Hysteria2',
+    ]);
+    expect(refreshed.map((p) => p.id), existing.map((p) => p.id));
+    expect(refreshed.first.subscriptionInfo?.title, refreshed.first.label);
+    expect(
+      renamed.labelFor(
+        'vless',
+        saved.first.copyWith(label: 'Edited while downloading'),
+      ),
+      'Edited while downloading',
     );
   });
 
@@ -101,7 +139,7 @@ void main() {
       () => ProfileBundle.parse(
         response(
           parts: [
-            {'id': 'vless', 'text': ''},
+            {'id': 'vless', 'name': 'VLESS', 'text': ''},
           ],
         ),
       ),
@@ -111,12 +149,26 @@ void main() {
       () => ProfileBundle.parse(
         response(
           parts: [
-            for (var i = 0; i < 3; i++) {'id': 'vless', 'text': ''},
+            for (var i = 0; i < 3; i++)
+              {'id': 'vless', 'name': 'VLESS', 'text': ''},
           ],
         ),
       ),
       throwsFormatException,
     );
+    for (final prefix in ['', 'Bad\nName']) {
+      expect(
+        () => ProfileBundle.parse(
+          response(
+            parts: [
+              for (final entry in texts.entries)
+                {'id': entry.key, 'name': prefix, 'text': entry.value},
+            ],
+          ),
+        ),
+        throwsFormatException,
+      );
+    }
   });
 
   test('all three files validate before any saved config changes', () async {
