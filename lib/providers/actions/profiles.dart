@@ -3,7 +3,6 @@ part of '../action.dart';
 @Riverpod(keepAlive: true)
 class ProfilesAction extends _$ProfilesAction {
   CoreController get _core => ref.read(coreHandlerProvider);
-  final _bundleDownloads = <String, Future<void>>{};
 
   @override
   void build() {}
@@ -145,13 +144,11 @@ class ProfilesAction extends _$ProfilesAction {
   }
 
   Future<void> updateProfiles() async {
-    final refreshed = <String>{};
     for (final id in [
       for (final profile in ref.read(profilesProvider)) profile.id,
     ]) {
       final profile = ref.read(profilesProvider).getProfile(id);
       if (profile == null || profile.type != ProfileType.url) continue;
-      if (!refreshed.add(profileBundleRoot(profile.url))) continue;
       await updateProfile(profile, showLoading: true);
     }
   }
@@ -165,7 +162,9 @@ class ProfilesAction extends _$ProfilesAction {
         : null;
     try {
       ref.read(profilesProvider.notifier).put(profile);
-      final updated = await _download(profile, updating: true);
+      final updated = await profile.update(
+        validate: (path, key) => _core.validateProfile(path, key),
+      );
       // The download can take minutes; edits and deletes made meanwhile win.
       final latest = ref.read(profilesProvider).getProfile(profile.id);
       if (latest == null) {
@@ -178,13 +177,7 @@ class ProfilesAction extends _$ProfilesAction {
         lastUpdateDate: updated.lastUpdateDate,
       );
       ref.read(profilesProvider.notifier).put(newProfile);
-      final current = ref
-          .read(profilesProvider)
-          .getProfile(ref.read(currentProfileIdProvider));
-      if (profile.id == current?.id ||
-          (current != null &&
-              profileBundleRoot(current.url) ==
-                  profileBundleRoot(updated.url))) {
+      if (profile.id == ref.read(currentProfileIdProvider)) {
         ref
             .read(setupActionProvider.notifier)
             .applyProfileDebounce(silence: true);
@@ -443,67 +436,10 @@ class ProfilesAction extends _$ProfilesAction {
     );
   }
 
-  Future<Profile> _download(Profile profile, {bool updating = false}) async {
-    final root = profileBundleRoot(profile.url);
-    final previous = _bundleDownloads[root];
-    final finished = Completer<void>();
-    _bundleDownloads[root] = finished.future;
-    try {
-      await previous;
-      final response = await ref.read(profileDownloadProvider)(profile.url);
-      final bundle = ProfileBundle.parse(response);
-      if (bundle == null) {
-        return await profile.saveResponse(
-          response,
-          validate: (path, key) => _core.validateProfile(path, key),
-        );
-      }
-      final existing = ref.read(profilesProvider);
-      final latest =
-          existing.getProfile(profile.id) ??
-          (updating
-              ? null
-              : existing.where((p) => p.url == profile.url).firstOrNull);
-      if (updating && latest == null) return profile;
-      final source = latest ?? profile;
-      final planned = bundle.plan(source, ref.read(profilesProvider));
-      final saved = await bundle.save(
-        planned,
-        (path, key) => _core.validateProfile(path, key),
-        canCommit: () =>
-            !updating ||
-            ref.read(profilesProvider).getProfile(profile.id) != null,
-      );
-      if (!saved) return profile;
-      final selectedGroup = bundle.groupFor(source);
-      Profile? selected;
-      for (final next in planned) {
-        final current = ref.read(profilesProvider).getProfile(next.id);
-        final merged = current == null
-            ? next
-            : current.copyWith(
-                url: next.url,
-                label: current.url == next.url
-                    ? bundle.labelFor(
-                        Uri.parse(next.url).queryParameters['profile']!,
-                        current,
-                      )
-                    : next.label,
-                subscriptionInfo: next.subscriptionInfo,
-                lastUpdateDate: next.lastUpdateDate,
-              );
-        putProfile(merged);
-        if (Uri.parse(next.url).queryParameters['profile'] == selectedGroup) {
-          selected = merged;
-        }
-      }
-      return selected!;
-    } finally {
-      finished.complete();
-      if (identical(_bundleDownloads[root], finished.future)) {
-        unawaited(_bundleDownloads.remove(root));
-      }
-    }
+  Future<Profile> _download(Profile profile) {
+    return profile.update(
+      validate: (path, key) => _core.validateProfile(path, key),
+    );
   }
 
   Future<Profile> _withAgeSecretKey(

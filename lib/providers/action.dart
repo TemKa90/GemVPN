@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:dio/dio.dart' show CancelToken, DioException, Response;
+import 'package:dio/dio.dart' show CancelToken, DioException;
 import 'package:fl_clash/common/app_data.dart';
 import 'package:fl_clash/common/boot_guard.dart';
 import 'package:fl_clash/common/common.dart';
@@ -12,7 +12,6 @@ import 'package:fl_clash/common/release_asset.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/features/profile_bundle.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/plugins/service.dart';
@@ -45,12 +44,3 @@ part 'actions/geo_resource.dart';
 part 'actions/resources.dart';
 part 'actions/updating.dart';
 part 'generated/action.g.dart';
-
-final profileDownloadProvider =
-    Provider<Future<Response<Uint8List>> Function(String)>(
-      (ref) =>
-          (url) => request.getFileResponseForUrl(
-            url,
-            headers: const {'X-Gem-Profiles': '1'},
-          ),
-    );

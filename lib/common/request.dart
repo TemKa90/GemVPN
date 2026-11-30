@@ -64,20 +64,13 @@ class Request {
     return FlClashHttpOverrides.findProxyForReader(read, uri);
   }
 
-  Future<Response<T>> _download<T>(
-    String url,
-    ResponseType responseType, {
-    Map<String, String> headers = const {},
-  }) {
+  Future<Response<T>> _download<T>(String url, ResponseType responseType) {
     final target = downloadTarget(url);
     final cancelToken = CancelToken();
     return _clashDio
         .getUri<T>(
           target.uri,
-          options: Options(
-            responseType: responseType,
-            headers: {...target.headers, ...headers},
-          ),
+          options: Options(responseType: responseType, headers: target.headers),
           cancelToken: cancelToken,
         )
         .timeout(
@@ -92,16 +85,9 @@ class Request {
         );
   }
 
-  Future<Response<Uint8List>> getFileResponseForUrl(
-    String url, {
-    Map<String, String> headers = const {},
-  }) async {
+  Future<Response<Uint8List>> getFileResponseForUrl(String url) async {
     try {
-      return await _download<Uint8List>(
-        url,
-        ResponseType.bytes,
-        headers: headers,
-      );
+      return await _download<Uint8List>(url, ResponseType.bytes);
     } catch (e) {
       commonPrint.log(
         'getFileResponseForUrl error ${compactError(e)}',

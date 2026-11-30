@@ -1,18 +1,13 @@
 import 'dart:io';
-import 'dart:convert';
-import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/features/profile_bundle.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/core.dart';
-import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter/widgets.dart';
@@ -26,14 +21,6 @@ import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
 class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
-
-class _BundleSetup extends SetupAction {
-  int applied = 0;
-  @override
-  void applyProfileDebounce({bool silence = false, bool force = false}) {
-    applied++;
-  }
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -89,103 +76,6 @@ void main() {
     final config = loadYaml(await (await profile.file).readAsString()) as Map;
     return [for (final proxy in config['proxies'] as List) proxy as Map];
   }
-
-  test(
-    'one subscription import adds three profiles and reimport updates them',
-    () async {
-      final link = 'https://vpn.example/sub/${'k' * 43}';
-      var fetched = 0;
-      var prefix = '💎Gem VPN · ';
-      final setup = _BundleSetup();
-      final scoped = ProviderContainer(
-        overrides: [
-          profilesProvider.overrideWith(TestProfiles.new),
-          coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
-          setupActionProvider.overrideWith(() => setup),
-          profileDownloadProvider.overrideWithValue((url) async {
-            fetched++;
-            return Response<Uint8List>(
-              requestOptions: RequestOptions(path: url),
-              headers: Headers.fromMap({
-                'content-type': [profileBundleType],
-              }),
-              data: Uint8List.fromList(
-                utf8.encode(
-                  jsonEncode({
-                    'version': 1,
-                    'profiles': [
-                      for (final entry in profileBundleLegacyNames.entries)
-                        {
-                          'id': entry.key,
-                          'name': '$prefix${entry.value}',
-                          'text': 'proxies: []',
-                        },
-                    ],
-                  }),
-                ),
-              ),
-            );
-          }),
-        ],
-      );
-      addTearDown(scoped.dispose);
-      scoped.listen(currentProfileIdProvider, (_, _) {});
-      globalState.container = scoped;
-      final actions = scoped.read(profilesActionProvider.notifier);
-      await actions.addProfileFromLink(link);
-      final first = scoped.read(profilesProvider);
-      expect(first.map((p) => p.label), [
-        '💎Gem VPN · VLESS',
-        '💎Gem VPN · VLESS WS',
-        '💎Gem VPN · Hysteria2',
-      ]);
-      expect(first.every((p) => p.type == ProfileType.url), isTrue);
-      await actions.addProfileFromLink(link);
-      expect(
-        scoped.read(profilesProvider).map((p) => p.id),
-        first.map((p) => p.id),
-      );
-      expect(fetched, 2);
-      verify(() => core.validateConfig(any())).called(6);
-      final oldNames = ['VLESS', 'VLESS WS', 'Hysteria2'];
-      for (var i = 0; i < first.length; i++) {
-        scoped
-            .read(profilesProvider.notifier)
-            .put(first[i].copyWith(label: oldNames[i], subscriptionInfo: null));
-      }
-      scoped.read(currentProfileIdProvider.notifier).value = first.last.id;
-      await actions.updateProfiles();
-      expect(fetched, 3);
-      expect(setup.applied, 1);
-      expect(scoped.read(currentProfileIdProvider), first.last.id);
-      expect(
-        scoped.read(profilesProvider).map((p) => p.label),
-        first.map((p) => p.label),
-      );
-      expect(
-        scoped.read(profilesProvider).map((p) => p.id),
-        first.map((p) => p.id),
-      );
-      prefix = 'Server renamed · ';
-      final custom = scoped.read(profilesProvider)[1].copyWith(label: 'My WS');
-      scoped.read(profilesProvider.notifier).put(custom);
-      await actions.updateProfiles();
-      expect(scoped.read(profilesProvider).map((p) => p.label), [
-        'Server renamed · VLESS',
-        'My WS',
-        'Server renamed · Hysteria2',
-      ]);
-      expect(scoped.read(currentProfileIdProvider), first.last.id);
-      final old = Profile.normal(url: link, label: 'Gem VPN');
-      (scoped.read(profilesProvider.notifier) as TestProfiles).replace([old]);
-      scoped.read(currentProfileIdProvider.notifier).value = old.id;
-      await actions.addProfileFromLink(link);
-      final migrated = scoped.read(profilesProvider);
-      expect(migrated, hasLength(3));
-      expect(migrated.first.id, old.id);
-      expect(scoped.read(currentProfileIdProvider), old.id);
-    },
-  );
 
   group('addProfileFromLink with a share link', () {
     test('saves a file profile named after the proxy it holds', () async {

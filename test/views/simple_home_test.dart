@@ -113,6 +113,22 @@ class _Connection extends CommonAction {
   }
 }
 
+class _GroupPings extends ProxiesAction {
+  List<String> tested = [];
+  @override
+  Future<void> delayTest(
+    List<Proxy> proxies, [
+    String? testUrl,
+    void Function(Delay)? onResult,
+  ]) async {
+    tested = proxies.map((p) => p.name).toList();
+    final url = ref.read(realTestUrlProvider(testUrl));
+    for (final proxy in proxies) {
+      onResult?.call(Delay(name: proxy.name, url: url, value: 100));
+    }
+  }
+}
+
 void main() {
   test('new installs start simple and saved modes survive upgrades', () {
     expect(Config.realFromJson(null).appSettingProps.simpleMode, isTrue);
@@ -130,6 +146,141 @@ void main() {
     expect(rule.current, 'Riga');
     expect(simpleLocations(groups, null, Mode.direct, {}, []).names, ['Riga']);
     expect(simpleLocations([], null, Mode.rule, {}, [_oslo]).names, ['Oslo']);
+  });
+
+  test(
+    'location categories follow server groups, including nested and empty groups',
+    () {
+      final members = {
+        'ROOT': ['Oslo', 'Riga', 'Rome', 'Server A', 'Server B', 'Empty'],
+        'Server A': ['Oslo', 'Nested'],
+        'Nested': ['Riga', 'Server A'],
+        'Server B': ['Rome'],
+        'Empty': ['REJECT'],
+      };
+      expect(simpleLocationGroups(members, 'ROOT', ['Oslo', 'Riga', 'Rome']), {
+        'Server A': ['Oslo', 'Riga'],
+        'Server B': ['Rome'],
+        'Empty': <String>[],
+      });
+      expect(
+        simpleLocationGroups(
+          {
+            'GLOBAL': ['ROOT', ...members.keys],
+            ...members,
+          },
+          'GLOBAL',
+          ['Oslo', 'Riga', 'Rome'],
+        ).containsKey('ROOT'),
+        isFalse,
+      );
+    },
+  );
+
+  testWidgets('server category tabs filter locations and scope manual tests', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const firstName = '💎Gem VPN · VLESS';
+    const secondName = '💎Gem VPN · VLESS WS';
+    const emptyName = '💎Gem VPN · Hysteria2';
+    const profile = Profile(
+      id: 7,
+      label: 'Gem VPN',
+      autoUpdateDuration: Duration.zero,
+    );
+    final container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        proxiesActionProvider.overrideWith(_GroupPings.new),
+        outboundIpProbeProvider.overrideWith(_Ips.new),
+        profileMatchTargetProvider.overrideWith((_, _) async => 'Gem VPN'),
+      ],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container.listen(currentProfileIdProvider, (_, _) {});
+    container.read(profilesActionProvider.notifier).putProfile(profile);
+    container.read(groupsProvider.notifier).replaceFor(7, [
+      _global,
+      _group.copyWith(
+        all: [
+          ..._group.all,
+          const Proxy(name: firstName, type: 'Selector'),
+          const Proxy(name: secondName, type: 'Selector'),
+          const Proxy(name: emptyName, type: 'Selector'),
+        ],
+      ),
+      const Group(
+        name: firstName,
+        type: GroupType.Selector,
+        all: [_oslo, _riga],
+      ),
+      const Group(name: secondName, type: GroupType.Selector, all: [_rome]),
+      const Group(name: emptyName, type: GroupType.Selector, all: []),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(locale: Locale('en'), child: SimpleHome()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Location'));
+    await tester.tap(find.text('Location'));
+    await tester.pumpAndSettle();
+    expect(find.text('All · 3'), findsOneWidget);
+    final list = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    Future<void> select(String? name) async {
+      final tab = find.byKey(ValueKey(('location-category', name)));
+      await tester.scrollUntilVisible(tab, 250, scrollable: list);
+      await Scrollable.ensureVisible(tester.element(tab), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+    }
+
+    await select(secondName);
+    expect(find.byKey(const ValueKey('Rome')).hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('Oslo')), findsNothing);
+    await tester.tap(find.text('Check ping'));
+    await tester.pumpAndSettle();
+    expect(
+      (container.read(proxiesActionProvider.notifier) as _GroupPings).tested,
+      ['Rome'],
+    );
+    await select(emptyName);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Choose fastest'),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(find.byKey(const ValueKey('Rome')), findsNothing);
+    await tester.drag(list, const Offset(2000, 0));
+    await tester.pumpAndSettle();
+    await select(null);
+    expect(find.byKey(const ValueKey('Oslo')).hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('Rome')).hitTestable(), findsOneWidget);
+    await tester.drag(list, const Offset(-2000, 0));
+    await tester.pumpAndSettle();
+    await select(secondName);
+    await tester.tap(find.text('Choose fastest'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(currentProfileProvider)?.selectedMap['Gem VPN'],
+      'Rome',
+    );
+    expect(container.read(isStartProvider), isFalse);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('fastest waits for a fresh scan and keeps the VPN off', (

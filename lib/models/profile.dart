@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -36,7 +35,6 @@ String? subscriptionTitle(String? header) {
 @freezed
 abstract class SubscriptionInfo with _$SubscriptionInfo {
   const factory SubscriptionInfo({
-    String? title,
     @Default(0) int upload,
     @Default(0) int download,
     @Default(0) int total,
@@ -204,13 +202,6 @@ extension ProfileExtension on Profile {
 
   Future<Profile> update({required ValidateConfig validate}) async {
     final response = await request.getFileResponseForUrl(url);
-    return saveResponse(response, validate: validate);
-  }
-
-  Future<Profile> saveResponse(
-    Response<Uint8List> response, {
-    required ValidateConfig validate,
-  }) async {
     final disposition = response.headers.value('content-disposition');
     final userinfo = response.headers.value('subscription-userinfo');
     return copyWith(

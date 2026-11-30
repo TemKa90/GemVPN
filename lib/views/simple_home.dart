@@ -21,6 +21,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 typedef LocationMenu = ({String group, List<String> names, String? current});
 
+Map<String, List<String>> simpleLocationGroups(
+  Map<String, List<String>> members,
+  String root,
+  List<String> locations,
+) {
+  final allowed = locations.toSet();
+  Set<String> leaves(String name, Set<String> visited) {
+    if (!visited.add(name)) return {};
+    if (allowed.contains(name)) return {name};
+    return {
+      for (final child in members[name] ?? <String>[])
+        ...leaves(child, visited),
+    };
+  }
+
+  return {
+    for (final name in members[root] ?? <String>[])
+      if (name != root &&
+          name != GroupName.GLOBAL.name &&
+          members.containsKey(name) &&
+          !(root == GroupName.GLOBAL.name &&
+              members[name]!.any(members.containsKey)))
+        name: leaves(name, {root}).toList(),
+  };
+}
+
 LocationMenu simpleLocations(
   List<Group> groups,
   String? match,
@@ -400,6 +426,22 @@ class _SimpleHomeState extends ConsumerState<SimpleHome> {
                                           scan: _scan,
                                           group: menu.group,
                                           names: choices,
+                                          categories: simpleLocationGroups(
+                                            {
+                                              for (final g
+                                                  in offline
+                                                          ?.value
+                                                          ?.proxyGroups ??
+                                                      <ProxyGroup>[])
+                                                g.name: g.proxies ?? [],
+                                              for (final g in groups)
+                                                g.name: g.all
+                                                    .map((p) => p.name)
+                                                    .toList(),
+                                            },
+                                            menu.group,
+                                            choices,
+                                          ),
                                           current: menu.current,
                                         ),
                                       );
@@ -451,6 +493,7 @@ class _Locations extends ConsumerStatefulWidget {
     required this.revision,
     required this.group,
     required this.names,
+    required this.categories,
     required this.current,
   });
   final int profileId;
@@ -458,6 +501,7 @@ class _Locations extends ConsumerStatefulWidget {
   final DateTime? revision;
   final String group;
   final List<String> names;
+  final Map<String, List<String>> categories;
   final String? current;
   @override
   ConsumerState<_Locations> createState() => _LocationsState();
@@ -468,6 +512,8 @@ class _LocationsState extends ConsumerState<_Locations> {
   bool unavailable = false;
   bool autoPick = false;
   bool picked = false;
+  String? category;
+  List<String> get locations => widget.categories[category] ?? widget.names;
 
   void _pick((String, int?) result) {
     if (picked ||
@@ -482,6 +528,8 @@ class _LocationsState extends ConsumerState<_Locations> {
   }
 
   Future<void> _testAll({bool fastest = false}) async {
+    final selected = locations;
+    if (selected.isEmpty) return;
     final groupBefore = ref.read(groupsProvider).getGroup(widget.group);
     final scan = widget.scan;
     final stamp = (
@@ -490,7 +538,7 @@ class _LocationsState extends ConsumerState<_Locations> {
       widget.group,
       ref.read(realTestUrlProvider(groupBefore?.testUrl)),
     );
-    if (fastest && scan.fresh(stamp, widget.names)) {
+    if (fastest && scan.fresh(stamp, selected)) {
       if (scan.best case final best?) {
         _pick(best);
       } else {
@@ -501,7 +549,7 @@ class _LocationsState extends ConsumerState<_Locations> {
     final testing = ref.read(delayTestingGroupsProvider.notifier);
     if (!testing.start(widget.group)) return;
     final groupName = widget.group;
-    final generation = scan.begin(stamp, widget.names);
+    final generation = scan.begin(stamp, selected);
     setState(() {
       unavailable = false;
       autoPick = fastest;
@@ -522,7 +570,7 @@ class _LocationsState extends ConsumerState<_Locations> {
         setState(() => unavailable = true);
         return;
       }
-      final names = widget.names.toSet();
+      final names = selected.toSet();
       final key = (
         widget.profileId,
         widget.revision,
@@ -567,15 +615,19 @@ class _LocationsState extends ConsumerState<_Locations> {
     final testing = ref.watch(
       delayTestingGroupsProvider.select((s) => s.contains(widget.group)),
     );
+    final categories = <String?, List<String>>{
+      null: widget.names,
+      ...widget.categories,
+    }.entries.toList();
     if (testing) ref.watch(pendingDelayTestsProvider);
     final currentScan =
         widget.scan.key ==
             (widget.profileId, widget.revision, widget.group, url) &&
-        listEquals(widget.names, widget.scan.names);
+        listEquals(locations, widget.scan.names);
     int? delayOf(String name) =>
         group == null || !sameProfile ? null : delays?[name];
     final matches =
-        widget.names.indexed
+        locations.indexed
             .where((item) => item.$2.toLowerCase().contains(query))
             .toList()
           ..sort((a, b) {
@@ -597,6 +649,51 @@ class _LocationsState extends ConsumerState<_Locations> {
               hintText: t.search,
               onChanged: (s) => setState(() => query = s.trim().toLowerCase()),
             ),
+            if (widget.categories.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: LayoutBuilder(
+                  builder: (context, box) => SizedBox(
+                    height: 48 * MediaQuery.textScalerOf(context).scale(1),
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: categories.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (context, index) {
+                        final entry = categories[index];
+                        return ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: box.maxWidth),
+                          child: Card(
+                            key: ValueKey(('location-category', entry.key)),
+                            isSelected: category == entry.key,
+                            fillsSelection: true,
+                            shape: AppShape.full,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            onPressed: testing
+                                ? null
+                                : () => setState(() => category = entry.key),
+                            child: EmojiText(
+                              '${entry.key ?? t.connectionsAll} · ${entry.value.length}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyle.subheadline
+                                  .of(context, emphasized: true)
+                                  .copyWith(
+                                    color: category == entry.key
+                                        ? context.colorScheme.onPrimary
+                                        : context.colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
             if (testing && autoPick)
               Text(
                 t.findingFastestLocation,
@@ -604,7 +701,7 @@ class _LocationsState extends ConsumerState<_Locations> {
               ),
             FilledButton(
               key: ValueKey((testing, autoPick)),
-              onPressed: !sameProfile
+              onPressed: !sameProfile || locations.isEmpty
                   ? null
                   : testing
                   ? !currentScan || widget.scan.best == null
@@ -617,7 +714,9 @@ class _LocationsState extends ConsumerState<_Locations> {
             ),
             TextButton(
               key: ValueKey(testing),
-              onPressed: testing || !sameProfile ? null : _testAll,
+              onPressed: testing || !sameProfile || locations.isEmpty
+                  ? null
+                  : _testAll,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 8,
