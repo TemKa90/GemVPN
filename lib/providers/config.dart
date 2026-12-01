@@ -11,6 +11,16 @@ class AppSetting extends _$AppSetting with AutoDisposeNotifierMixin {
   AppSettingProps build() {
     return const AppSettingProps();
   }
+
+  void setLocationGroup(int profileId, String? group) {
+    final groups = Map<String, String>.of(state.simpleLocationGroups);
+    if (group == null) {
+      groups.remove('$profileId');
+    } else {
+      groups['$profileId'] = group;
+    }
+    state = state.copyWith(simpleLocationGroups: groups);
+  }
 }
 
 @Riverpod(keepAlive: true)

@@ -268,6 +268,7 @@ abstract class Filter with _$Filter {
 abstract class AppSettingProps with _$AppSettingProps {
   const factory AppSettingProps({
     @Default(false) bool simpleMode,
+    @Default({}) Map<String, String> simpleLocationGroups,
     String? locale,
     @Default(defaultDashboardWidgets)
     @JsonKey(fromJson: dashboardWidgetsFromJson)

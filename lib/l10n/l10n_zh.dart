@@ -4095,4 +4095,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get httpConditionTip => '同一字段的条件满足其一即可，不同字段的都要满足。';
+
+  @override
+  String get wholeProfile => '整个配置';
+
+  @override
+  String get expandProfileGroups => '展开分组';
+
+  @override
+  String get collapseProfileGroups => '收起分组';
+
+  @override
+  String get profileGroupsLoadFailed => '无法加载分组';
+
+  @override
+  String locationGroupRemoved(Object group) {
+    return '分组 $group 已不可用。正在显示此配置的所有分组。';
+  }
 }

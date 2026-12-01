@@ -4220,4 +4220,21 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get httpConditionTip =>
       '같은 필드의 조건은 하나만 맞으면 되고, 다른 필드의 조건은 모두 맞아야 합니다.';
+
+  @override
+  String get wholeProfile => '전체 프로필';
+
+  @override
+  String get expandProfileGroups => '그룹 펼치기';
+
+  @override
+  String get collapseProfileGroups => '그룹 접기';
+
+  @override
+  String get profileGroupsLoadFailed => '그룹을 불러올 수 없습니다';
+
+  @override
+  String locationGroupRemoved(Object group) {
+    return '$group 그룹을 더 이상 사용할 수 없습니다. 프로필의 모든 그룹을 표시합니다.';
+  }
 }

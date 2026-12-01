@@ -4142,4 +4142,21 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get httpConditionTip => '同じフィールドの条件はいずれか一つ、異なるフィールドの条件はすべてに一致します。';
+
+  @override
+  String get wholeProfile => 'プロファイル全体';
+
+  @override
+  String get expandProfileGroups => 'グループを展開';
+
+  @override
+  String get collapseProfileGroups => 'グループを折りたたむ';
+
+  @override
+  String get profileGroupsLoadFailed => 'グループを読み込めませんでした';
+
+  @override
+  String locationGroupRemoved(Object group) {
+    return 'グループ $group は利用できなくなりました。プロファイルの全グループを表示します。';
+  }
 }

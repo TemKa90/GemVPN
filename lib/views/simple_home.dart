@@ -8,6 +8,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/providers/simple_locations.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/gem_logo.dart';
 import 'package:fl_clash/widgets/vpn_orbit_art.dart';
@@ -19,54 +20,6 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-typedef LocationMenu = ({String group, List<String> names, String? current});
-
-LocationMenu simpleLocations(
-  List<Group> groups,
-  String? match,
-  Mode mode,
-  Map<String, String> saved,
-  List<Proxy> offline,
-) {
-  final global = GroupName.GLOBAL.name;
-  final target = mode == Mode.rule && match != null
-      ? groups.getGroup(match)
-      : null;
-  final groupNames = {for (final group in groups) group.name};
-  List<String> names(List<Proxy> proxies) => [
-    for (final proxy in proxies)
-      if (!groupNames.contains(proxy.name) &&
-          !reservedCustomProxyNames.contains(proxy.name) &&
-          GroupTypeExtension.getGroupType(proxy.type) == null &&
-          !const {
-            'direct',
-            'reject',
-            'rejectdrop',
-            'pass',
-            'compatible',
-          }.contains(proxy.type.toLowerCase()))
-        proxy.name,
-  ];
-  final available = target?.type == GroupType.Selector
-      ? names(target!.all)
-      : <String>[];
-  final group = available.isNotEmpty ? target : groups.getGroup(global);
-  final key =
-      group?.name ??
-      (groups.isEmpty && mode == Mode.rule ? match : null) ??
-      global;
-  final entries = available.isNotEmpty
-      ? available
-      : names(group?.all ?? offline);
-  final selection =
-      group?.getCurrentSelectedName(saved[key] ?? '') ?? saved[key];
-  return (
-    group: key,
-    names: entries,
-    current: entries.contains(selection) ? selection : null,
-  );
-}
-
 class SimpleHome extends ConsumerStatefulWidget {
   const SimpleHome({super.key});
 
@@ -75,7 +28,10 @@ class SimpleHome extends ConsumerStatefulWidget {
 }
 
 class _SimpleHomeState extends ConsumerState<SimpleHome> {
-  bool _busy = false;
+  Object? _operation;
+  int? _busyProfile;
+  bool get _busy =>
+      _operation != null && _busyProfile == ref.read(currentProfileIdProvider);
   final _scan = _LocationScan();
 
   Future<void> _addLink() async {
@@ -109,7 +65,11 @@ class _SimpleHomeState extends ConsumerState<SimpleHome> {
         !menu.names.contains(name)) {
       return false;
     }
-    setState(() => _busy = true);
+    final operation = Object();
+    setState(() {
+      _operation = operation;
+      _busyProfile = id;
+    });
     try {
       final setup = ref.read(setupActionProvider.notifier);
       if (ref.read(isStartProvider) && setup.appliedProfileId != id) {
@@ -151,7 +111,12 @@ class _SimpleHomeState extends ConsumerState<SimpleHome> {
       }
       return true;
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && identical(_operation, operation)) {
+        setState(() {
+          _operation = null;
+          _busyProfile = null;
+        });
+      }
     }
   }
 
@@ -190,10 +155,27 @@ class _SimpleHomeState extends ConsumerState<SimpleHome> {
       profile?.selectedMap ?? {},
       offline?.value?.proxies ?? [],
     );
-    final loading = match?.isLoading == true || offline?.isLoading == true;
-    final choices = profile == null || loading ? <String>[] : menu.names;
-    final canSwitch = ref.watch(profilesProvider.select((s) => s.length > 1));
-    final next = choices.isEmpty ? null : menu.current ?? choices.first;
+    final scope = profile == null
+        ? null
+        : ref.watch(simpleLocationScopeProvider(profile.id));
+    final categories = profile == null
+        ? null
+        : ref.watch(profileLocationGroupsProvider(profile.id));
+    final loading =
+        match?.isLoading == true ||
+        offline?.isLoading == true ||
+        (scope != null && categories?.isLoading == true);
+    final scopeUnavailable = scope != null && categories?.hasError == true;
+    final choices = profile == null || loading || scopeUnavailable
+        ? <String>[]
+        : menu.names;
+    final scopeNames = categories?.value?[scope]?.toSet();
+    final scopedChoices = scope == null
+        ? choices
+        : choices.where((name) => scopeNames?.contains(name) ?? false).toList();
+    final next = scopedChoices.contains(menu.current)
+        ? menu.current
+        : (scopedChoices.isEmpty ? null : scopedChoices.first);
     final direct = mode == Mode.direct;
     final fallback = mode == Mode.rule && menu.group == GroupName.GLOBAL.name;
     final group = groups.getGroup(menu.group);
@@ -340,13 +322,11 @@ class _SimpleHomeState extends ConsumerState<SimpleHome> {
                         ListItem(
                           leading: const GlyphIcon(AppGlyphs.profiles),
                           title: Text(t.profile),
-                          subtitle: EmojiText(profile.realLabel),
-                          trailing: canSwitch
-                              ? const GlyphIcon(AppGlyphs.swap)
-                              : null,
-                          onTap: canSwitch && !_busy
-                              ? () => showProfilesSheet(context)
-                              : null,
+                          subtitle: EmojiText(
+                            '${profile.realLabel} · ${scope ?? t.wholeProfile}',
+                          ),
+                          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                          onTap: () => showProfilesSheet(context),
                         ),
                         ListItem(
                           leading: const GlyphIcon(AppGlyphs.proxies),
@@ -359,6 +339,8 @@ class _SimpleHomeState extends ConsumerState<SimpleHome> {
                                 : menu.current ??
                                       (loading
                                           ? t.loading
+                                          : scopeUnavailable
+                                          ? t.profileGroupsLoadFailed
                                           : choices.isEmpty
                                           ? t.simpleNoLocations
                                           : t.select),
@@ -380,6 +362,11 @@ class _SimpleHomeState extends ConsumerState<SimpleHome> {
                                           ref.invalidate(
                                             clashConfigProvider(profile.id),
                                           );
+                                          ref.invalidate(
+                                            profileLocationGroupsProvider(
+                                              profile.id,
+                                            ),
+                                          );
                                           ref
                                               .read(
                                                 setupActionProvider.notifier,
@@ -399,12 +386,23 @@ class _SimpleHomeState extends ConsumerState<SimpleHome> {
                                           revision: profile.lastUpdateDate,
                                           scan: _scan,
                                           group: menu.group,
-                                          names: choices,
+                                          names: scopedChoices,
+                                          scope: scope,
                                           current: menu.current,
                                         ),
                                       );
                                   if (mounted &&
                                       picked != null &&
+                                      ref
+                                              .read(currentProfileProvider)
+                                              ?.lastUpdateDate ==
+                                          profile.lastUpdateDate &&
+                                      ref.read(
+                                            simpleLocationScopeProvider(
+                                              profile.id,
+                                            ),
+                                          ) ==
+                                          scope &&
                                       ref.read(patchClashConfigProvider).mode ==
                                           mode) {
                                     final (name, latency) = picked;
@@ -451,6 +449,7 @@ class _Locations extends ConsumerStatefulWidget {
     required this.revision,
     required this.group,
     required this.names,
+    required this.scope,
     required this.current,
   });
   final int profileId;
@@ -458,6 +457,7 @@ class _Locations extends ConsumerStatefulWidget {
   final DateTime? revision;
   final String group;
   final List<String> names;
+  final String? scope;
   final String? current;
   @override
   ConsumerState<_Locations> createState() => _LocationsState();
@@ -468,13 +468,18 @@ class _LocationsState extends ConsumerState<_Locations> {
   bool unavailable = false;
   bool autoPick = false;
   bool picked = false;
+  List<String> get locations => widget.names;
+  String get testKey =>
+      'simple:${widget.profileId}:${widget.group}:${widget.scope ?? ''}';
 
   void _pick((String, int?) result) {
     if (picked ||
         !mounted ||
         ModalRoute.of(context)?.isCurrent != true ||
         ref.read(currentProfileIdProvider) != widget.profileId ||
-        ref.read(currentProfileProvider)?.lastUpdateDate != widget.revision) {
+        ref.read(currentProfileProvider)?.lastUpdateDate != widget.revision ||
+        ref.read(simpleLocationScopeProvider(widget.profileId)) !=
+            widget.scope) {
       return;
     }
     picked = true;
@@ -482,6 +487,8 @@ class _LocationsState extends ConsumerState<_Locations> {
   }
 
   Future<void> _testAll({bool fastest = false}) async {
+    final selected = locations;
+    if (selected.isEmpty) return;
     final groupBefore = ref.read(groupsProvider).getGroup(widget.group);
     final scan = widget.scan;
     final stamp = (
@@ -490,7 +497,7 @@ class _LocationsState extends ConsumerState<_Locations> {
       widget.group,
       ref.read(realTestUrlProvider(groupBefore?.testUrl)),
     );
-    if (fastest && scan.fresh(stamp, widget.names)) {
+    if (fastest && scan.fresh(stamp, selected)) {
       if (scan.best case final best?) {
         _pick(best);
       } else {
@@ -499,9 +506,10 @@ class _LocationsState extends ConsumerState<_Locations> {
       return;
     }
     final testing = ref.read(delayTestingGroupsProvider.notifier);
-    if (!testing.start(widget.group)) return;
+    if (!testing.start(testKey)) return;
+    final testingKey = testKey;
     final groupName = widget.group;
-    final generation = scan.begin(stamp, widget.names);
+    final generation = scan.begin(stamp, selected);
     setState(() {
       unavailable = false;
       autoPick = fastest;
@@ -522,7 +530,7 @@ class _LocationsState extends ConsumerState<_Locations> {
         setState(() => unavailable = true);
         return;
       }
-      final names = widget.names.toSet();
+      final names = selected.toSet();
       final key = (
         widget.profileId,
         widget.revision,
@@ -549,7 +557,7 @@ class _LocationsState extends ConsumerState<_Locations> {
     } catch (_) {
       if (mounted) setState(() => unavailable = true);
     } finally {
-      testing.stop(groupName);
+      testing.stop(testingKey);
     }
   }
 
@@ -565,17 +573,17 @@ class _LocationsState extends ConsumerState<_Locations> {
     final url = ref.watch(realTestUrlProvider(group?.testUrl));
     final delays = ref.watch(delayDataSourceProvider)[url];
     final testing = ref.watch(
-      delayTestingGroupsProvider.select((s) => s.contains(widget.group)),
+      delayTestingGroupsProvider.select((s) => s.contains(testKey)),
     );
     if (testing) ref.watch(pendingDelayTestsProvider);
     final currentScan =
         widget.scan.key ==
             (widget.profileId, widget.revision, widget.group, url) &&
-        listEquals(widget.names, widget.scan.names);
+        listEquals(locations, widget.scan.names);
     int? delayOf(String name) =>
         group == null || !sameProfile ? null : delays?[name];
     final matches =
-        widget.names.indexed
+        locations.indexed
             .where((item) => item.$2.toLowerCase().contains(query))
             .toList()
           ..sort((a, b) {
@@ -597,6 +605,7 @@ class _LocationsState extends ConsumerState<_Locations> {
               hintText: t.search,
               onChanged: (s) => setState(() => query = s.trim().toLowerCase()),
             ),
+            const SizedBox(height: 8),
             if (testing && autoPick)
               Text(
                 t.findingFastestLocation,
@@ -604,7 +613,7 @@ class _LocationsState extends ConsumerState<_Locations> {
               ),
             FilledButton(
               key: ValueKey((testing, autoPick)),
-              onPressed: !sameProfile
+              onPressed: !sameProfile || locations.isEmpty
                   ? null
                   : testing
                   ? !currentScan || widget.scan.best == null
@@ -617,7 +626,9 @@ class _LocationsState extends ConsumerState<_Locations> {
             ),
             TextButton(
               key: ValueKey(testing),
-              onPressed: testing || !sameProfile ? null : _testAll,
+              onPressed: testing || !sameProfile || locations.isEmpty
+                  ? null
+                  : _testAll,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 8,

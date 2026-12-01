@@ -185,6 +185,7 @@ class ProxiesAction extends _$ProxiesAction {
     required String proxyName,
   }) async {
     final profilesAction = ref.read(profilesActionProvider.notifier);
+    final profileId = ref.read(currentProfileIdProvider);
     final rollbackName =
         _pendingSelectedRollback.remove(groupName) ??
         _currentSelectedName(groupName);
@@ -202,14 +203,16 @@ class ProxiesAction extends _$ProxiesAction {
         'changeProxy($groupName -> $proxyName) failed: $error',
         logLevel: coreFailureLogLevel(error),
       );
-      profilesAction.updateCurrentSelectedMap(groupName, rollbackName);
+      if (profileId != null) {
+        profilesAction.setSelection(profileId, groupName, rollbackName);
+      }
       dialogs.showBanner(
         currentAppLocalizations.changeProxyFailedTip,
         level: BannerLevel.error,
       );
       return;
     }
-    if (!result.changed) {
+    if (!result.changed || ref.read(currentProfileIdProvider) != profileId) {
       return;
     }
     try {

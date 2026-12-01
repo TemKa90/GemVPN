@@ -7643,6 +7643,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Conditions on one field match any of them, on different fields all.'**
   String get httpConditionTip;
+
+  /// No description provided for @wholeProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole profile'**
+  String get wholeProfile;
+
+  /// No description provided for @expandProfileGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand groups'**
+  String get expandProfileGroups;
+
+  /// No description provided for @collapseProfileGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse groups'**
+  String get collapseProfileGroups;
+
+  /// No description provided for @profileGroupsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load groups'**
+  String get profileGroupsLoadFailed;
+
+  /// No description provided for @locationGroupRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Group {group} is no longer available. Showing all profile groups.'**
+  String locationGroupRemoved(Object group);
 }
 
 class _AppLocalizationsDelegate

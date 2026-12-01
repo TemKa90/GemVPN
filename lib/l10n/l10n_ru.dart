@@ -4348,4 +4348,21 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get httpConditionTip =>
       'Условия по одному полю объединяются через «или», по разным полям — через «и».';
+
+  @override
+  String get wholeProfile => 'Весь профиль';
+
+  @override
+  String get expandProfileGroups => 'Развернуть группы';
+
+  @override
+  String get collapseProfileGroups => 'Свернуть группы';
+
+  @override
+  String get profileGroupsLoadFailed => 'Не удалось загрузить группы';
+
+  @override
+  String locationGroupRemoved(Object group) {
+    return 'Группа $group больше недоступна. Показаны все группы профиля.';
+  }
 }

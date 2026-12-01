@@ -322,6 +322,44 @@ void main() {
       });
     });
 
+    for (final failed in [true, false]) {
+      test(
+        'late selection result belongs to its original profile (failure=$failed)',
+        () async {
+          final pending = Completer<ChangeProxyResult>();
+          when(() => core.changeProxy(any())).thenAnswer((_) => pending.future);
+          final container = buildContainer(profile: _selectedProfile('HK-00'));
+          container.listen(currentProfileIdProvider, (_, _) {});
+          final change = actionOf(
+            container,
+          ).changeProxy(groupName: 'Proxy', proxyName: 'HK-01');
+          container
+              .read(profilesProvider.notifier)
+              .put(_selectedProfile('Other node').copyWith(id: 2));
+          container.read(currentProfileIdProvider.notifier).value = 2;
+          pending.complete(
+            failed
+                ? const ChangeProxyResult(message: 'old request rejected')
+                : const ChangeProxyResult(changed: true),
+          );
+          await change;
+          expect(
+            container.read(currentProfileProvider)?.selectedMap['Proxy'],
+            'Other node',
+          );
+          expect(
+            container
+                .read(profilesProvider)
+                .getProfile(1)
+                ?.selectedMap['Proxy'],
+            failed ? 'HK-00' : 'HK-01',
+          );
+          verifyNever(core.closeConnections);
+          verifyNever(core.resetConnections);
+        },
+      );
+    }
+
     test('commits the selection the Core accepted', () async {
       final container = buildContainer(profile: _selectedProfile('HK-00'));
 

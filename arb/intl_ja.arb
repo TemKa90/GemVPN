@@ -1254,5 +1254,10 @@
   "selectHttpRequestHint": "リクエスト、レスポンス、所要時間がここに表示されます",
   "httpConditionShows": "{count} 件のリクエストに絞り込みます",
   "httpConditionValuesIn": "現在のリクエストの{field}",
-  "httpConditionTip": "同じフィールドの条件はいずれか一つ、異なるフィールドの条件はすべてに一致します。"
+  "httpConditionTip": "同じフィールドの条件はいずれか一つ、異なるフィールドの条件はすべてに一致します。",
+  "wholeProfile": "プロファイル全体",
+  "expandProfileGroups": "グループを展開",
+  "collapseProfileGroups": "グループを折りたたむ",
+  "profileGroupsLoadFailed": "グループを読み込めませんでした",
+  "locationGroupRemoved": "グループ {group} は利用できなくなりました。プロファイルの全グループを表示します。"
 }

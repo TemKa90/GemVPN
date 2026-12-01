@@ -4401,4 +4401,21 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get httpConditionTip =>
       'Les conditions d’un même champ en demandent une seule, celles de champs différents toutes.';
+
+  @override
+  String get wholeProfile => 'Profil entier';
+
+  @override
+  String get expandProfileGroups => 'Développer les groupes';
+
+  @override
+  String get collapseProfileGroups => 'Réduire les groupes';
+
+  @override
+  String get profileGroupsLoadFailed => 'Impossible de charger les groupes';
+
+  @override
+  String locationGroupRemoved(Object group) {
+    return 'Le groupe $group n’est plus disponible. Tous les groupes du profil sont affichés.';
+  }
 }

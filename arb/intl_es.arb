@@ -1254,5 +1254,10 @@
   "selectHttpRequestHint": "Aquí aparecerán su solicitud, su respuesta y sus tiempos",
   "httpConditionShows": "Solicitudes mostradas: {count}",
   "httpConditionValuesIn": "{field} en la lista",
-  "httpConditionTip": "Las condiciones de un mismo campo se cumplen con una de ellas; las de campos distintos, todas."
+  "httpConditionTip": "Las condiciones de un mismo campo se cumplen con una de ellas; las de campos distintos, todas.",
+  "wholeProfile": "Perfil completo",
+  "expandProfileGroups": "Expandir grupos",
+  "collapseProfileGroups": "Contraer grupos",
+  "profileGroupsLoadFailed": "No se pudieron cargar los grupos",
+  "locationGroupRemoved": "El grupo {group} ya no está disponible. Se muestran todos los grupos del perfil."
 }

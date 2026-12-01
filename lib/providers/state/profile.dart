@@ -24,7 +24,12 @@ Profile? profile(Ref ref, int? profileId) {
 
 @riverpod
 Future<ClashConfig> clashConfig(Ref ref, int profileId) async {
-  final type = ref.read(profileProvider(profileId))?.type;
+  final profile = ref.watch(
+    profileProvider(
+      profileId,
+    ).select((p) => (type: p?.type, updated: p?.lastUpdateDate)),
+  );
+  final type = profile.type;
   if (type == ProfileType.custom) {
     return const ClashConfig();
   }

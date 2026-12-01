@@ -4398,4 +4398,21 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get httpConditionTip =>
       'Las condiciones de un mismo campo se cumplen con una de ellas; las de campos distintos, todas.';
+
+  @override
+  String get wholeProfile => 'Perfil completo';
+
+  @override
+  String get expandProfileGroups => 'Expandir grupos';
+
+  @override
+  String get collapseProfileGroups => 'Contraer grupos';
+
+  @override
+  String get profileGroupsLoadFailed => 'No se pudieron cargar los grupos';
+
+  @override
+  String locationGroupRemoved(Object group) {
+    return 'El grupo $group ya no está disponible. Se muestran todos los grupos del perfil.';
+  }
 }

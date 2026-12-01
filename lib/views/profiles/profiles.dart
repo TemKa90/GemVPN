@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'add.dart';
 import 'edit.dart';
 import 'preview.dart';
+import 'scope_card.dart';
 
 double get _profileItemHeight {
   final measure = globalState.measure;
@@ -130,12 +131,30 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
                 ),
               ),
             ),
-            child: _ProfilesGrid(
-              profiles: state.profiles,
-              currentProfileId: state.currentProfileId,
-              spacing: spacing,
-              revealsSelected: !picker,
-            ),
+            child: ref.watch(appSettingProvider.select((s) => s.simpleMode))
+                ? PrismListView(
+                    padding: context.listInsets.page(
+                      top: context.contentTopPadding,
+                      bottom: 16 + context.bottomInset,
+                    ),
+                    gap: spacing,
+                    itemCount: state.profiles.length,
+                    itemBuilder: (_, index) => ProfileItem(
+                      key: ValueKey(state.profiles[index].id),
+                      profile: state.profiles[index],
+                      groupValue: state.currentProfileId,
+                      expandable: true,
+                      onChanged: (id) =>
+                          ref.read(currentProfileIdProvider.notifier).value =
+                              id,
+                    ),
+                  )
+                : _ProfilesGrid(
+                    profiles: state.profiles,
+                    currentProfileId: state.currentProfileId,
+                    spacing: spacing,
+                    revealsSelected: !picker,
+                  ),
           ),
         );
       },
@@ -302,12 +321,14 @@ class ProfileItem extends ConsumerWidget {
   final Profile profile;
   final int? groupValue;
   final void Function(int? value) onChanged;
+  final bool expandable;
 
   const ProfileItem({
     super.key,
     required this.profile,
     required this.groupValue,
     required this.onChanged,
+    this.expandable = false,
   });
 
   Future<void> _handleDeleteProfile(BuildContext context, WidgetRef ref) async {
@@ -341,11 +362,11 @@ class ProfileItem extends ConsumerWidget {
 
   Future updateProfile(WidgetRef ref) async {
     if (profile.type != ProfileType.url) return;
-    await globalState.loadingRun(() async {
+    await globalState.safeRun(() async {
       await ref
           .read(profilesActionProvider.notifier)
           .updateProfile(profile, showLoading: true);
-    }, tag: LoadingTag.profiles);
+    });
   }
 
   void _handleShowEditExtendPage(BuildContext context) {
@@ -533,6 +554,19 @@ class ProfileItem extends ConsumerWidget {
     final isUpdating = ref.watch(isUpdatingProvider(profile.updatingKey));
     final subscriptionInfo = _subscriptionInfo;
     final isSelected = profile.id == groupValue;
+    if (expandable && profile.type != ProfileType.custom) {
+      return ContextMenuRegion(
+        menuItems: isUpdating ? null : _menuItems(context, ref),
+        child: ProfileScopeCard(
+          minTileHeight: _profileItemHeight,
+          profile: profile,
+          active: isSelected,
+          subtitle: _subtitle(context),
+          updating: isUpdating,
+          onActivate: () => onChanged(profile.id),
+        ),
+      );
+    }
     return ContextMenuRegion(
       menuItems: isUpdating ? null : _menuItems(context, ref),
       child: Card(

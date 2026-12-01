@@ -18,6 +18,11 @@ _AppSettingProps _$AppSettingPropsFromJson(
   Map<String, dynamic> json,
 ) => _AppSettingProps(
   simpleMode: json['simpleMode'] as bool? ?? false,
+  simpleLocationGroups:
+      (json['simpleLocationGroups'] as Map<String, dynamic>?)?.map(
+        (k, e) => MapEntry(k, e as String),
+      ) ??
+      const {},
   locale: json['locale'] as String?,
   dashboardWidgets: json['dashboardWidgets'] == null
       ? defaultDashboardWidgets
@@ -96,6 +101,7 @@ _AppSettingProps _$AppSettingPropsFromJson(
 Map<String, dynamic> _$AppSettingPropsToJson(_AppSettingProps instance) =>
     <String, dynamic>{
       'simpleMode': instance.simpleMode,
+      'simpleLocationGroups': instance.simpleLocationGroups,
       'locale': instance.locale,
       'dashboardWidgets': instance.dashboardWidgets
           .map((e) => _$DashboardWidgetEnumMap[e]!)

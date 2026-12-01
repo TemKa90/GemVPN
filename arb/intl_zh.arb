@@ -1254,5 +1254,10 @@
   "selectHttpRequestHint": "这里会显示它的请求、响应和耗时",
   "httpConditionShows": "将筛出 {count} 个请求",
   "httpConditionValuesIn": "当前请求里的{field}",
-  "httpConditionTip": "同一字段的条件满足其一即可，不同字段的都要满足。"
+  "httpConditionTip": "同一字段的条件满足其一即可，不同字段的都要满足。",
+  "wholeProfile": "整个配置",
+  "expandProfileGroups": "展开分组",
+  "collapseProfileGroups": "收起分组",
+  "profileGroupsLoadFailed": "无法加载分组",
+  "locationGroupRemoved": "分组 {group} 已不可用。正在显示此配置的所有分组。"
 }
