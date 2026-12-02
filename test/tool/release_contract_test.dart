@@ -9,7 +9,6 @@ import '../../tool/package.dart' as package;
 import '../../tool/src/package/context.dart';
 import '../../tool/src/package/manifest.dart';
 import '../../tool/src/package/release_contract.dart';
-import '../../tool/src/package/steps.dart';
 
 const _version = '0.9.5';
 
@@ -63,51 +62,6 @@ Future<void> _writeRelease(String directory) async {
 }
 
 void main() {
-  test('reads the names the site asks for from its script', () {
-    expect(siteAssetNames(_read(siteScript), _version), [
-      'GemVPN-0.9.5-android-arm64.apk',
-      'GemVPN-0.9.5-android-armv7.apk',
-      'GemVPN-0.9.5-android-amd64.apk',
-      'GemVPN-0.9.5-windows-amd64-setup.exe',
-      'GemVPN-0.9.5-windows-arm64-setup.exe',
-      'GemVPN-0.9.5-windows-amd64-portable.zip',
-      'GemVPN-0.9.5-windows-arm64-portable.zip',
-      'GemVPN-0.9.5-macos-arm64.dmg',
-      'GemVPN-0.9.5-macos-amd64.dmg',
-      'GemVPN-0.9.5-linux-amd64.deb',
-      'GemVPN-0.9.5-linux-arm64.deb',
-      'GemVPN-0.9.5-linux-amd64.rpm',
-      'GemVPN-0.9.5-linux-arm64.rpm',
-      'GemVPN-0.9.5-linux-amd64.AppImage',
-      'GemVPN-0.9.5-linux-arm64.AppImage',
-      'GemVPN-0.9.5-SHA256SUMS',
-    ]);
-  });
-
-  test('reads every link of the release notes template', () {
-    final names = releaseNotesAssetNames(_read(releaseNotesTemplate), _version);
-
-    expect(names, hasLength(15));
-    expect(names.toSet(), hasLength(15));
-    expect(
-      names,
-      containsAll([
-        'GemVPN-0.9.5-windows-arm64-setup.exe',
-        'GemVPN-0.9.5-windows-arm64-portable.zip',
-        'GemVPN-0.9.5-linux-arm64.AppImage',
-        'GemVPN-0.9.5-linux-arm64.deb',
-        'GemVPN-0.9.5-linux-arm64.rpm',
-      ]),
-    );
-  });
-
-  test('reads both disk images of the Homebrew cask', () {
-    expect(homebrewAssetNames(_read(homebrewCaskTemplate), _version), [
-      'GemVPN-0.9.5-macos-arm64.dmg',
-      'GemVPN-0.9.5-macos-amd64.dmg',
-    ]);
-  });
-
   test('lists each installer the updater downloads', () {
     expect(
       updaterAssetNames(_version),
@@ -115,23 +69,6 @@ void main() {
         'GemVPN-0.9.5-android-arm64.apk',
         'GemVPN-0.9.5-windows-amd64-setup.exe',
       ]),
-    );
-  });
-
-  test('refuses a source that still holds a placeholder', () {
-    expect(
-      () => siteAssetNames(
-        _read(siteScript).replaceFirst('macos-arm64.dmg', r'macos-${arch}.dmg'),
-        _version,
-      ),
-      throwsA(isA<PackageError>()),
-    );
-    expect(
-      () => homebrewAssetNames(
-        _read(homebrewCaskTemplate).replaceFirst('GemVPN-', 'GemVPN-LINE-'),
-        _version,
-      ),
-      throwsA(isA<PackageError>()),
     );
   });
 

@@ -213,35 +213,48 @@ void main() {
     });
   });
 
-  YamlList releaseSteps() {
+  YamlMap publishJob() {
     final workflow =
         loadYaml(File('.github/workflows/build.yaml').readAsStringSync())
             as YamlMap;
-    return workflow['jobs']['upload']['steps'] as YamlList;
+    return workflow['jobs']['publish'] as YamlMap;
   }
 
-  test('a release is announced once its packages are out, and pruned last', () {
-    final steps = [
-      for (final step in releaseSteps()) (step as YamlMap)['name'] as String?,
-    ];
-    int at(String name) {
-      expect(steps, contains(name));
-      return steps.indexOf(name);
-    }
-
-    final announced = at('Post to Telegram');
-    expect(announced, greaterThan(at('Release')));
-    expect(announced, greaterThan(at('Push to Homebrew tap')));
-    expect(announced, greaterThan(at('Push to fdroid repo')));
-    expect(at('Delete superseded prereleases'), steps.length - 1);
+  test('publishing waits for builds and only runs for pushed tags', () {
+    final job = publishJob();
+    expect(job['needs'], 'build');
+    expect(
+      job['if'],
+      "github.ref_type == 'tag' && github.event_name == 'push'",
+    );
+    final steps = (job['steps'] as YamlList).cast<YamlMap>().toList();
+    final download = steps.indexWhere(
+      (step) => (step['uses'] as String? ?? '').startsWith(
+        'actions/download-artifact@',
+      ),
+    );
+    final publish = steps.indexWhere(
+      (step) => step['name'] == 'Publish Windows release',
+    );
+    expect(download, greaterThanOrEqualTo(0));
+    expect(publish, greaterThan(download));
+    expect(steps[download]['with']['name'], 'windows-amd64-build');
   });
 
-  test('the prune fails when a page of the release list does', () {
-    final prune = releaseSteps().cast<YamlMap>().singleWhere(
-      (step) => step['name'] == 'Delete superseded prereleases',
-    );
-
-    expect(prune['run'], contains('gh api --paginate'));
-    expect(prune['shell'], 'bash', reason: 'GitHub adds pipefail to bash');
+  test('release checksums are verified before uploading and publishing', () {
+    final step = (publishJob()['steps'] as YamlList)
+        .cast<YamlMap>()
+        .singleWhere((step) => step['name'] == 'Publish Windows release');
+    final script = step['run'] as String;
+    final verify = script.indexOf('sha256sum -c');
+    final upload = script.indexOf('gh release upload');
+    final publish = script.indexOf('gh release edit');
+    expect(verify, greaterThanOrEqualTo(0));
+    expect(upload, greaterThan(verify));
+    expect(publish, greaterThan(upload));
+    expect(script, contains('set -euo pipefail'));
+    expect(script, contains('--verify-tag'));
+    expect(script, contains('--draft=false'));
+    expect(step['working-directory'], 'packages');
   });
 }

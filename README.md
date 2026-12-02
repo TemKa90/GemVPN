@@ -1,35 +1,50 @@
 # Gem VPN
 
-Клиент для Windows x64 и Android ARM64 на общей кодовой базе Flutter. В простом режиме можно добавить подписку, проверить задержку локаций и подключиться к выбранному серверу.
+VPN-клиент для Windows x64 и Android ARM64 на базе Flutter и Mihomo.
 
-**[Скачать Gem VPN](https://github.com/TemKa90/GemVPN/releases)**
+**[Скачать Gem VPN](https://github.com/TemKa90/GemVPN/releases/latest)** · **[Бот и подписка](https://t.me/Gem_VPN_bot)**
 
-| Устройство | Какой файл выбрать |
+| Устройство | Файл в релизе |
 | --- | --- |
-| Windows 10/11 x64 | Установщик `windows-amd64-setup.exe` |
-| Windows без установки | Архив `windows-amd64-portable.zip`, распакуйте его целиком и запустите `GemVPN.exe` |
-| Телефон Android ARM64 | Подписанный файл `android-arm64.apk` |
+| Windows 10/11 x64 | `windows-amd64-setup.exe` — установщик |
+| Windows без установки | `windows-amd64-portable.zip` — распаковать целиком, запустить `GemVPN.exe` |
+| Android ARM64 | `android-arm64.apk` |
 
 ## Подключение
 
-В [боте Gem VPN](https://t.me/Gem_VPN_bot) откройте **Подключение**, выберите устройство и скопируйте подписку. В клиенте нажмите **Добавить конфиг → Добавить из буфера**, выберите локацию и нажмите кнопку подключения.
+1. В боте откройте **Подключение**, выберите устройство и скопируйте личную ссылку подписки.
+2. Установите клиент, прочитайте условия первого запуска и добавьте подписку через **Добавить конфиг → Добавить из буфера**.
+3. Выберите локацию и нажмите кнопку подключения. На Android подтвердите создание VPN-соединения.
 
-## Сборка и релизы
+В Windows системный прокси охватывает приложения, которые его поддерживают; для системного туннеля включите TUN. В режиме **Правило** используются правила подписки, в **Глобальном** трафик, попавший в клиент, идёт через выбранный прокси, в **Прямом** — напрямую.
 
-GitHub Actions проверяет изменения в основной ветке и pull requests. Тег вида `v0.2.11` должен совпадать с версией в `pubspec.yaml`. При выпуске увеличьте также номер после `+`. По тегу Actions собирает установщик и ZIP для Windows, проверяет сборку Android и публикует Windows в Releases. Тестовый APK из Actions имеет идентификатор приложения с суффиксом `.dev`.
+Простой режим переключается в настройках. Личная ссылка даёт доступ к подписке: передавайте другим людям приложение, а не свою ссылку.
 
-Для подписи публичного Android-приложения владелец передаёт локальному процессу сборки переменные `GEM_ANDROID_KEYSTORE`, `GEM_ANDROID_KEY_ALIAS` и `GEM_ANDROID_SIGN_PASSWORD`. Подписанный APK добавляется в тот же релиз вместе с обновлённым списком SHA-256. Ранее установленная тестовая версия и публичная версия устанавливаются отдельно.
+## Сборка
 
-Команды для сборки из исходников с Flutter 3.50.1 и Go 1.27.1:
+Нужны Flutter 3.50.1, Go 1.27.1 и Rust. Для Windows также нужны Visual Studio C++ и Inno Setup 6; для Android — Java 17, Android SDK и NDK r28c. Исходники Mihomo и локальных плагинов включены в репозиторий.
 
 ```sh
 flutter pub get
-dart tool/package.dart windows --arch amd64 --env stable --tag v0.2.11
-dart tool/package.dart android --arch arm64 --env stable --tag v0.2.11
+flutter analyze --no-fatal-infos
+dart tool/package.dart windows --arch amd64 --env stable
+dart tool/package.dart android --arch arm64 --env stable
 ```
 
-Windows собирается на Windows с Visual Studio C++, Rust и Inno Setup 6. Для Android нужны Java 17, Android SDK и NDK r28c. Подробности первого подключения приведены в [руководстве](GEM-VPN.md).
+Запускайте команду нужной платформы; Windows собирается на Windows. Версия берётся из `pubspec.yaml`, результаты появляются в `dist/`. При изменении моделей или провайдеров выполните `dart run build_runner build --delete-conflicting-outputs`; после изменения переводов — `flutter gen-l10n`. Генерируемые файлы вручную не редактируются.
 
-## Исходные проекты
+Для безопасного локального запуска без изменения сетевых настроек компьютера:
 
-Gem VPN основан на [FlClash](https://github.com/Vialibrex/FlClash) и распространяется по [GNU GPL v3](LICENSE). В репозитории сохранены исходники Mihomo и Prism UI с их лицензиями. Базовые версии FlClash, Mihomo и Prism UI соответствуют коммитам `deba70d8`, `fea29264` и `cae9a435`.
+```sh
+flutter run --dart-define=SAFE_MODE=true
+```
+
+GitHub Actions проверяет основную ветку и pull requests. Тег `vX.Y.Z` должен совпадать с версией в `pubspec.yaml`; номер сборки после `+` также увеличивается. По тегу собираются Windows и тестовый Android APK с суффиксом приложения `.dev`; Windows публикуется в Releases.
+
+Публичный Android APK подписывается отдельно с переменными `GEM_ANDROID_KEYSTORE`, `GEM_ANDROID_KEY_ALIAS`, `GEM_ANDROID_SIGN_PASSWORD` и добавляется в тот же релиз с обновлённым списком SHA-256. Ключи подписи и личные настройки в Git не хранятся.
+
+## Лицензия
+
+Gem VPN основан на [FlClash](https://github.com/Vialibrex/FlClash) и распространяется по [GNU GPL v3](LICENSE). Исходники Mihomo, Prism UI и других компонентов сохранены с их лицензиями и уведомлениями об авторстве. Базовые коммиты: FlClash `deba70d8`, Mihomo `fea29264`, Prism UI `cae9a435`.
+
+История выпусков Gem VPN доступна в [Releases](https://github.com/TemKa90/GemVPN/releases). `CHANGELOG.md` и `changelog.json` содержат унаследованную историю FlClash и используются инструментами подготовки заметок о выпуске.

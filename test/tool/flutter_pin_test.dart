@@ -18,20 +18,28 @@ int _compare(String a, String b) {
 }
 
 void main() {
-  test('release builds pin a Flutter whose Linux engine draws without '
-      'glBlitFramebuffer in place', () {
+  test('all build jobs pin the supported Flutter version', () {
     final workflow =
         loadYaml(File('.github/workflows/build.yaml').readAsStringSync())
             as YamlMap;
-    final pinned = (workflow['env'] as YamlMap)['FLUTTER_VERSION'] as String;
-
-    expect(
-      _compare(pinned, '3.50.1'),
-      greaterThanOrEqualTo(0),
-      reason:
-          'Flutter 3.50.0 shifts the Linux window content by half its size '
-          'on drivers without glBlitFramebuffer, all NVIDIA ones included '
-          '(flutter/flutter#195885, fixed in 3.50.1)',
-    );
+    final versions = <String>[];
+    for (final job in (workflow['jobs'] as YamlMap).values.cast<YamlMap>()) {
+      for (final step in (job['steps'] as YamlList).cast<YamlMap>()) {
+        if ((step['uses'] as String? ?? '').startsWith(
+          'subosito/flutter-action@',
+        )) {
+          versions.add((step['with'] as YamlMap)['flutter-version'] as String);
+        }
+      }
+    }
+    expect(versions, isNotEmpty);
+    expect(versions.toSet(), hasLength(1));
+    for (final pinned in versions) {
+      expect(
+        _compare(pinned, '3.50.1'),
+        greaterThanOrEqualTo(0),
+        reason: 'Every build job must use the supported Flutter SDK.',
+      );
+    }
   });
 }

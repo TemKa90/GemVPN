@@ -88,3 +88,15 @@ devtools_options.yaml
 .env.*
 /android/local.properties
 *.p12
+
+# Local agent instructions and scratch work
+/AGENTS.md
+/.agents/
+/CLAUDE.md
+/.claude/
+/.codex/
+/plugins/rust_api/CLAUDE.md
+/.tools/
+/artifacts/
+*.bak
+*.tmp
