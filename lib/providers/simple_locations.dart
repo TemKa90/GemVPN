@@ -33,6 +33,7 @@ Map<String, List<String>> simpleLocationGroups(
   return {
     for (final name in members[root] ?? <String>[])
       if (name != root &&
+          !allowed.contains(name) &&
           name != GroupName.GLOBAL.name &&
           members.containsKey(name) &&
           !(root == GroupName.GLOBAL.name &&
@@ -53,11 +54,15 @@ LocationMenu simpleLocations(
       ? groups.getGroup(match)
       : null;
   final groupNames = {for (final group in groups) group.name};
+  bool automatic(Proxy proxy) =>
+      proxy.name.startsWith('[БС] ') &&
+      GroupTypeExtension.getGroupType(proxy.type) == GroupType.Fallback;
   List<String> names(List<Proxy> proxies) => [
     for (final proxy in proxies)
-      if (!groupNames.contains(proxy.name) &&
+      if ((!groupNames.contains(proxy.name) || automatic(proxy)) &&
           !reservedCustomProxyNames.contains(proxy.name) &&
-          GroupTypeExtension.getGroupType(proxy.type) == null &&
+          (GroupTypeExtension.getGroupType(proxy.type) == null ||
+              automatic(proxy)) &&
           !const {
             'direct',
             'reject',

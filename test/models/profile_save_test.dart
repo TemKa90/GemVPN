@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/app_paths.dart';
@@ -25,6 +26,109 @@ void main() {
   });
 
   group('Profile.saveFile', () {
+    test(
+      'a subscription without outbounds cannot replace its saved nodes',
+      () async {
+        final profile = Profile.normal(url: 'https://offline.invalid/sub');
+        const content = 'proxies: [{name: saved, type: direct}]';
+        await profile.saveFile(
+          utf8.encode(content),
+          validate: (_, _) async => null,
+        );
+        for (final response in [
+          'error: unavailable',
+          'proxies: []',
+          'rules: [MATCH,DIRECT]',
+        ]) {
+          await expectLater(
+            profile.saveFile(
+              utf8.encode(response),
+              validate: (_, _) async => null,
+            ),
+            throwsA(isA<MessageException>()),
+          );
+          expect(await (await profile.file).readAsString(), content);
+        }
+      },
+    );
+    test(
+      'empty or failed updates preserve the saved file and last good copy',
+      () async {
+        final profile = Profile.normal(
+          label: 'backup',
+          url: 'https://offline.invalid/sub',
+        );
+        Future<String?> validate(String path, String key) async =>
+            (await File(path).readAsString()).contains('bad')
+            ? 'invalid'
+            : null;
+        await profile.saveFile(
+          Uint8List.fromList(
+            utf8.encode('proxies: [{name: first, type: direct}]'),
+          ),
+          validate: validate,
+        );
+        await profile.saveFile(
+          Uint8List.fromList(
+            utf8.encode('proxies: [{name: second, type: direct}]'),
+          ),
+          validate: validate,
+        );
+        final saved = await profile.file;
+        for (final content in ['', '   ', 'bad']) {
+          await expectLater(
+            profile.saveFile(
+              Uint8List.fromList(utf8.encode(content)),
+              validate: validate,
+            ),
+            throwsA(isA<MessageException>()),
+          );
+        }
+        expect(
+          await saved.readAsString(),
+          'proxies: [{name: second, type: direct}]',
+        );
+        expect(
+          await File('${saved.path}.last-good').readAsString(),
+          'proxies: [{name: first, type: direct}]',
+        );
+        expect(
+          await saved.parent
+              .list()
+              .where((entry) => entry.path.contains('.profile-'))
+              .length,
+          0,
+        );
+      },
+    );
+
+    test(
+      'a missing profile recovers its backup without requesting the subscription',
+      () async {
+        final profile = Profile.normal(
+          label: 'restore',
+        ).copyWith(url: 'https://offline.invalid/sub', type: ProfileType.url);
+        await profile.saveFile(
+          Uint8List.fromList(
+            utf8.encode('proxies: [{name: first, type: direct}]'),
+          ),
+          validate: (_, _) async => null,
+        );
+        await profile.saveFile(
+          Uint8List.fromList(
+            utf8.encode('proxies: [{name: second, type: direct}]'),
+          ),
+          validate: (_, _) async => null,
+        );
+        final saved = await profile.file;
+        await saved.delete();
+        await profile.checkAndUpdateAndCopy(validate: (_, _) async => null);
+        expect(
+          await saved.readAsString(),
+          'proxies: [{name: first, type: direct}]',
+        );
+      },
+    );
     // EditProfileView relies on this throwing rather than silently
     // succeeding, so a caller-level try/catch can surface the failure.
     test('rejects an invalid config without touching the saved file', () async {

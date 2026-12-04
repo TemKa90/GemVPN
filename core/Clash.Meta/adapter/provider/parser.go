@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -29,6 +30,7 @@ type proxyProviderSchema struct {
 	Type          string           `provider:"type"`
 	Path          string           `provider:"path,omitempty"`
 	URL           string           `provider:"url,omitempty"`
+	URLFallbacks  []string         `provider:"url-fallbacks,omitempty"`
 	Proxy         string           `provider:"proxy,omitempty"`
 	Interval      int              `provider:"interval,omitempty"`
 	Filter        string           `provider:"filter,omitempty"`
@@ -92,6 +94,31 @@ func ParseProxyProvider(name string, mapping map[string]any, tunnel C.Tunnel) (P
 			}
 		}
 		vehicle = resource.NewHTTPVehicle(schema.URL, path, schema.Proxy, schema.Header, resource.DefaultHttpTimeout, schema.SizeLimit)
+		if len(schema.URLFallbacks) > 0 {
+			if schema.Proxy != "" {
+				return nil, errors.New("provider mirrors require direct fetching")
+			}
+			mirrors, err := resource.NewMirrorHTTPVehicle(schema.URL, path, schema.URLFallbacks, schema.Header, schema.SizeLimit, func(buf []byte) error {
+				proxies, err := parser(buf)
+				if err == nil && len(proxies) == 0 {
+					return errors.New("empty provider")
+				}
+				return err
+			})
+			if err != nil {
+				return nil, err
+			}
+			if len(schema.Payload) > 0 {
+				buf, err := json.Marshal(map[string]any{"proxies": schema.Payload})
+				if err != nil {
+					return nil, err
+				}
+				if err := mirrors.Seed(buf); err != nil {
+					return nil, err
+				}
+			}
+			vehicle = mirrors
+		}
 	case "inline":
 		return NewInlineProvider(name, schema.Payload, parser, hc)
 	default:

@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:yaml/yaml.dart';
 
 import 'clash_config.dart';
 
@@ -14,6 +16,15 @@ part 'generated/profile.g.dart';
 /// Why the config at the path cannot be used, or null.
 typedef ValidateConfig =
     Future<String?> Function(String path, String ageSecretKey);
+
+Future<bool> _hasSubscriptionOutbounds(String path) => Isolate.run(() {
+  final config = loadYaml(File(path).readAsStringSync());
+  if (config is! Map) return false;
+  final proxies = config['proxies'];
+  final providers = config['proxy-providers'];
+  return proxies is List && proxies.isNotEmpty ||
+      providers is Map && providers.isNotEmpty;
+});
 
 String? subscriptionTitle(String? header) {
   if (header == null) return null;
@@ -183,6 +194,12 @@ extension ProfileExtension on Profile {
     if (await mFile.exists()) {
       return null;
     }
+    final backup = File('${mFile.path}.last-good');
+    if (await backup.exists() &&
+        await validate(backup.path, ageSecretKey) == null) {
+      await backup.copy(mFile.path);
+      return null;
+    }
     return update(validate: validate);
   }
 
@@ -221,15 +238,35 @@ extension ProfileExtension on Profile {
     Uint8List bytes, {
     required ValidateConfig validate,
   }) async {
-    final path = await appPath.tempFilePath;
-    final tempFile = File(path);
-    await tempFile.safeWriteAsBytes(bytes);
-    if (await validate(path, ageSecretKey) case final issue?) {
-      throw MessageException(issue);
+    if (type == ProfileType.url &&
+        (bytes.isEmpty ||
+            utf8.decode(bytes, allowMalformed: true).trim().isEmpty)) {
+      throw MessageException(currentAppLocalizations.contentNotEmpty);
     }
-    final mFile = await file;
-    await tempFile.copy(mFile.path);
-    await tempFile.safeDelete();
-    return copyWith(lastUpdateDate: DateTime.now());
+    final mFile = await _getFile(false);
+    await mFile.parent.create(recursive: true);
+    final staged = await mFile.parent.createTemp('.profile-');
+    try {
+      final tempFile = File('${staged.path}/profile.yaml');
+      await tempFile.writeAsBytes(bytes, flush: true);
+      if (await validate(tempFile.path, ageSecretKey) case final issue?) {
+        throw MessageException(issue);
+      }
+      if (type == ProfileType.url &&
+          !await _hasSubscriptionOutbounds(tempFile.path)) {
+        throw MessageException(
+          currentAppLocalizations.emptyTip(currentAppLocalizations.proxies),
+        );
+      }
+      if (await mFile.exists() &&
+          await validate(mFile.path, ageSecretKey) == null) {
+        final backup = await mFile.copy('${staged.path}/previous.yaml');
+        await backup.rename('${mFile.path}.last-good');
+      }
+      await tempFile.rename(mFile.path);
+      return copyWith(lastUpdateDate: DateTime.now());
+    } finally {
+      await staged.delete(recursive: true);
+    }
   }
 }

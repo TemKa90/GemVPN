@@ -151,6 +151,40 @@ class _ProfilePings extends ProxiesAction {
 }
 
 void main() {
+  test('BS automatic fallback is selectable and stays inside its category', () {
+    const auto = Proxy(name: '[БС] Авто', type: 'Fallback');
+    const category = 'Белые списки · тест';
+    final groups = [
+      _group.copyWith(
+        all: [
+          _oslo,
+          auto,
+          const Proxy(name: category, type: 'Selector'),
+        ],
+      ),
+      const Group(name: '[БС] Авто', type: GroupType.Fallback, all: [_oslo]),
+      const Group(name: category, type: GroupType.Selector, all: [auto, _oslo]),
+    ];
+    final menu = simpleLocations(groups, 'Gem VPN', Mode.rule, {
+      'Gem VPN': '[БС] Авто',
+    }, []);
+    expect(menu.names, ['Oslo', '[БС] Авто']);
+    expect(menu.current, '[БС] Авто');
+    expect(
+      simpleLocationGroups(
+        {
+          'Gem VPN': ['Oslo', category, '[БС] Авто'],
+          category: ['[БС] Авто', 'Oslo'],
+          '[БС] Авто': ['Oslo'],
+        },
+        menu.group,
+        menu.names,
+      ),
+      {
+        category: ['[БС] Авто', 'Oslo'],
+      },
+    );
+  });
   test('new installs start simple and saved modes survive upgrades', () {
     expect(Config.realFromJson(null).appSettingProps.simpleMode, isTrue);
     expect(AppSettingProps.fromJson({}).simpleMode, isFalse);

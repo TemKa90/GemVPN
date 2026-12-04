@@ -501,6 +501,7 @@ class ProfilesAction extends _$ProfilesAction {
     if (isExists) {
       await profileFile.safeDelete(recursive: true);
     }
+    await File('$profilePath.last-good').safeDelete();
     try {
       await _core.clearEffect(profileId);
     } catch (error) {
